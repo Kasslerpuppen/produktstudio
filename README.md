@@ -1,2 +1,43 @@
-# produktstudio
-Lokal 3D-studio för produktbilder: GLB, HDRI-ljus, skuggfångande bordsyta och export i fasta pixelmått.
+# Produktstudio
+
+A small, local-first 3D product image studio for preparing square product photos. The first prototype uses Three.js and Vite and runs in a modern browser with WebGL 2, including Safari on macOS.
+
+## Start
+
+Requires Node.js 20.19+ or 22.12+.
+
+```sh
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. Build a static site with `npm run build`.
+
+## In this prototype
+
+- Import a local GLB or glTF model; the model is fitted to the scene and its original materials are kept.
+- Orbit, pan and zoom the camera.
+- Use a large matte floor that receives a soft real-time shadow.
+- Change floor color and shadow strength.
+- Load a local equirectangular `.hdr` image as environment lighting.
+- Adjust environment intensity and rotation.
+- Adjust object scale and rotation.
+- Export a PNG with a square default size of **1200 × 1200 px**. Presets and custom dimensions up to 8192 px are available.
+
+Models and HDRI files are loaded in the browser and are not uploaded by the app.
+
+## Current limits
+
+This is an initial real-time preview, not a path tracer. Shadows are shadow-map based; contact shading and material accuracy will vary by model and browser/GPU. HDRI support currently covers Radiance `.hdr` files. The app does not yet save project scenes, batch-render, or package as a native macOS app.
+
+## Next steps
+
+1. Validate GLB and HDRI import, export dimensions, and rendering on Apple Silicon Safari.
+2. Improve contact shadows and floor/background matching.
+3. Add scene save/load and preserve studio settings when replacing a model.
+4. Evaluate path tracing only after measuring the real-time baseline on target Macs.
+5. Package for macOS once the browser prototype is stable.
+
+## Compatibility
+
+This project has no Adobe dependency. It uses standard browser APIs, Three.js and Vite. Future macOS compatibility still needs to be checked against each Apple system release and the target Safari/WebGL implementation.
