@@ -15,7 +15,7 @@ Open the local URL printed by Vite. Build a static site with `npm run build`.
 
 ## In this prototype
 
-- Import a local GLB or glTF model; the model is fitted to the scene and its original materials are kept.
+- Import a local GLB model; the model is fitted to the scene and its original materials are kept.
 - Orbit, pan and zoom the camera.
 - Use a large matte floor that receives a soft real-time shadow.
 - Change floor color and shadow strength.
