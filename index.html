@@ -14,31 +14,38 @@
         <button id="export-button" class="button button-primary">Exportera PNG</button>
       </header>
 
+      <nav class="toolstrip" aria-label="Scenverktyg">
+        <span class="toolstrip-label">SCENVERKTYG</span>
+        <button id="focus-object" class="tool-action tool-action-primary" type="button">◎ Fokusera objekt</button>
+        <span class="tool-separator"></span>
+        <button id="save-camera" class="tool-action" type="button">＋ Spara kameravy</button>
+        <div id="camera-list" class="camera-list" aria-label="Sparade kameravyer"></div>
+      </nav>
+
       <main class="workspace">
         <aside class="panel panel-left">
           <div class="panel-heading">
-            <div>
-              <p class="eyebrow">SCEN</p>
-              <h1>Produktbild</h1>
-            </div>
+            <div><p class="eyebrow">SCEN</p><h1>Produktbild</h1></div>
             <span class="status-dot" title="Scenen är lokal"></span>
           </div>
 
           <label class="dropzone" id="model-dropzone" for="model-file">
-            <input id="model-file" type="file" accept=".glb,model/gltf-binary" />
+            <input id="model-file" type="file" accept=".glb,model/gltf-binary" multiple />
             <span class="drop-icon">↥</span>
-            <strong id="model-name">Lägg till en GLB-modell</strong>
-            <span>Dra filen hit eller välj från datorn</span>
-            <span class="file-note">GLB / glTF</span>
+            <strong>Lägg till GLB-modeller</strong>
+            <span>Välj en eller flera filer</span>
+            <span class="file-note">GLB</span>
           </label>
 
+          <section class="object-list-section">
+            <div class="section-title"><span id="object-count">1 i scenen</span><h2>Objekt</h2></div>
+            <div id="object-list" class="object-list" aria-label="Objekt i scenen"></div>
+          </section>
+
           <section class="control-section">
-            <div class="section-title"><span>01</span><h2>Studiobord</h2></div>
-            <label class="field-label" for="surface-color">Bordsyta</label>
-            <div class="color-control">
-              <input id="surface-color" type="color" value="#d9d8d2" />
-              <span id="surface-color-value">#D9D8D2</span>
-            </div>
+            <div class="section-title"><span>01</span><h2>Skuggfångare</h2></div>
+            <label class="field-label" for="surface-color">Skuggton</label>
+            <div class="color-control"><input id="surface-color" type="color" value="#55524a" /><span id="surface-color-value">#55524A</span></div>
             <label class="field-label" for="shadow-strength">Skugga <output id="shadow-value">65%</output></label>
             <input id="shadow-strength" type="range" min="0" max="100" value="65" />
           </section>
@@ -47,9 +54,7 @@
             <div class="section-title"><span>02</span><h2>Miljöljus</h2></div>
             <label class="dropzone dropzone-compact" for="hdri-file">
               <input id="hdri-file" type="file" accept=".hdr,image/vnd.radiance" />
-              <span class="mini-icon">✳</span>
-              <span id="hdri-name">Ladda HDRI-miljö</span>
-              <span class="file-note">HDR</span>
+              <span class="mini-icon">✳</span><span id="hdri-name">Ladda HDRI-miljö</span><span class="file-note">HDR</span>
             </label>
             <label class="field-label" for="light-intensity">Ljusstyrka <output id="light-value">1.2</output></label>
             <input id="light-intensity" type="range" min="0" max="3" step="0.05" value="1.2" />
@@ -58,22 +63,23 @@
           </section>
         </aside>
 
-        <section class="viewport-wrap" aria-label="3D-förhandsvisning">
+        <section id="viewport-wrap" class="viewport-wrap" aria-label="3D-förhandsvisning">
           <div class="viewport-toolbar">
-            <div class="view-label"><span class="live-dot"></span> FÖRHANDSVISNING <span class="toolbar-separator">/</span> PERSPEKTIV</div>
-            <div class="view-actions"><button id="reset-camera" class="icon-button" title="Återställ kameran">↺</button><span>Dra för att rotera · scrolla för zoom</span></div>
+            <div class="view-label"><span class="live-dot"></span> FÖRHANDSVISNING <span class="toolbar-separator">/</span> PRODUKTVY</div>
+            <div class="view-actions"><button id="reset-camera" class="icon-button" title="Återställ kameran">↺</button><span>Dra bakgrunden för att panorera · två fingrar för orbit</span></div>
           </div>
-          <div id="viewport" class="viewport"></div>
+          <div id="viewport" class="viewport"><div id="render-frame" class="render-frame"></div></div>
           <div class="viewport-footer"><span id="object-status">Exempelobjekt visas</span><span>REALTIME · WEBGL</span></div>
         </section>
 
         <aside class="panel panel-right">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">KAMERA & EXPORT</p>
-              <h2>Bildformat</h2>
-            </div>
-          </div>
+          <div class="panel-heading"><div><p class="eyebrow">KAMERA & EXPORT</p><h2>Bildformat</h2></div></div>
+
+          <div class="section-title"><span>03</span><h2>Bakgrund</h2></div>
+          <label class="field-label" for="background-mode">Utseende</label>
+          <select id="background-mode" class="select-control"><option value="studio">Mjuk studiomiljö</option><option value="solid">Enfärgad</option></select>
+          <div id="flat-color-row" class="color-control" hidden style="margin-top:9px"><input id="flat-background" type="color" value="#d9d8d2" /><span>#D9D8D2</span></div>
+          <div class="rule"></div>
 
           <label class="field-label" for="preset">Storlek</label>
           <select id="preset" class="select-control">
@@ -82,31 +88,39 @@
             <option value="2000x2000">Max kvadrat · 2000 × 2000</option>
             <option value="custom">Anpassad storlek</option>
           </select>
-
           <div id="custom-size" class="size-row" hidden>
             <label><span>Bredd</span><input id="output-width" type="number" min="64" max="8192" value="1200" /></label>
             <span class="size-x">×</span>
             <label><span>Höjd</span><input id="output-height" type="number" min="64" max="8192" value="1200" /></label>
           </div>
-
-          <div class="output-summary">
-            <span>PNG · sRGB</span>
-            <strong id="output-summary">1200 × 1200 px</strong>
-          </div>
-
+          <div class="output-summary"><span>PNG · sRGB</span><strong id="output-summary">1200 × 1200 px</strong></div>
           <div class="rule"></div>
 
-          <div class="section-title"><span>03</span><h2>Objekt</h2></div>
-          <label class="field-label" for="object-scale">Storlek <output id="scale-value">100%</output></label>
-          <input id="object-scale" type="range" min="25" max="200" value="100" />
-          <label class="field-label" for="object-rotation">Rotation <output id="object-rotation-value">0°</output></label>
-          <input id="object-rotation" type="range" min="0" max="360" value="0" />
+          <div class="section-title"><span>04</span><h2>Kamera · Orbit</h2></div>
+          <label class="field-label" for="camera-x">X · lutning <output id="camera-x-value">18°</output></label><input id="camera-x" type="range" min="-60" max="60" value="18" />
+          <label class="field-label" for="camera-y">Y · orbit <output id="camera-y-value">0°</output></label><input id="camera-y" type="range" min="0" max="360" value="0" />
+          <label class="field-label" for="camera-z">Z · roll <output id="camera-z-value">0°</output></label><input id="camera-z" type="range" min="-180" max="180" value="0" />
+          <div class="rule"></div>
+
+          <div class="section-title"><span>05</span><h2>Valt objekt</h2></div>
+          <label class="field-label" for="object-scale">Skala objekt <output id="scale-value">100%</output></label><input id="object-scale" type="range" min="25" max="200" value="100" />
+          <div class="scale-axis-row">
+            <label class="field-label" for="object-scale-x">Skala X <output id="scale-x-value">100%</output></label><input id="object-scale-x" type="range" min="25" max="200" value="100" />
+            <label class="field-label" for="object-scale-y">Skala Y <output id="scale-y-value">100%</output></label><input id="object-scale-y" type="range" min="25" max="200" value="100" />
+            <label class="field-label" for="object-scale-z">Skala Z <output id="scale-z-value">100%</output></label><input id="object-scale-z" type="range" min="25" max="200" value="100" />
+          </div>
+          <label class="field-label" for="object-x">X-rotation <output id="object-x-value">0°</output></label><input id="object-x" type="range" min="-180" max="180" value="0" />
+          <label class="field-label" for="object-y">Y-rotation <output id="object-y-value">0°</output></label><input id="object-y" type="range" min="-180" max="180" value="0" />
+          <label class="field-label" for="object-z">Z-rotation <output id="object-z-value">0°</output></label><input id="object-z" type="range" min="-180" max="180" value="0" />
+          <label class="field-label" for="object-y-position">Y-position <output id="object-y-position-value">0 mm</output></label><input id="object-y-position" type="range" min="-100" max="100" value="0" />
+          <button id="place-on-ground" class="button button-secondary button-wide">Placera på markplanet <span>↧</span></button>
 
           <div class="panel-spacer"></div>
           <div class="local-note"><span>⌂</span><p><strong>Filer stannar lokalt</strong><br />Modeller och HDRI-bilder skickas inte till någon server.</p></div>
           <button id="export-button-bottom" class="button button-primary button-wide">Exportera PNG <span>↗</span></button>
         </aside>
       </main>
+      <div id="camera-context-menu" class="context-menu" hidden><button type="button" data-action="update">Uppdatera position</button><button type="button" data-action="delete">Radera kameravy</button></div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </div>
     <script type="module" src="/src/main.js"></script>
