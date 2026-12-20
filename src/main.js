@@ -206,6 +206,12 @@ function selectObject(item) {
   document.querySelector('#object-status').textContent = item.name;
 }
 
+function getGroundY(item) {
+  item.root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(item.root);
+  return item.root.position.y - bounds.min.y;
+}
+
 function syncObjectControls() {
   if (!activeObject) return;
   const rotation = activeObject.root.rotation;
@@ -221,7 +227,7 @@ function syncObjectControls() {
     document.querySelector(`#object-scale-${axis}`).value = Math.round(activeObject.scale[axis] * 100);
     document.querySelector(`#scale-${axis}-value`).textContent = `${Math.round(activeObject.scale[axis] * 100)}%`;
   }
-  const groundY = activeObject.baseY * activeObject.scale.uniform * activeObject.scale.y;
+  const groundY = getGroundY(activeObject);
   const offset = (activeObject.root.position.y - groundY) * 1000;
   document.querySelector('#object-y-position').value = Math.max(-100, Math.min(100, Math.round(offset)));
   document.querySelector('#object-y-position-value').textContent = `${Math.round(offset)} mm`;
@@ -540,12 +546,12 @@ for (const axis of ['x', 'y', 'z']) {
 }
 document.querySelector('#object-y-position').addEventListener('input', (event) => {
   const offset = Number(event.target.value) / 1000;
-  const groundY = activeObject.baseY * activeObject.scale.uniform * activeObject.scale.y;
+  const groundY = getGroundY(activeObject);
   activeObject.root.position.y = groundY + offset;
   document.querySelector('#object-y-position-value').textContent = `${Math.round(offset * 1000)} mm`;
 });
 document.querySelector('#place-on-ground').addEventListener('click', () => {
-  activeObject.root.position.y = activeObject.baseY * activeObject.scale.uniform * activeObject.scale.y;
+  activeObject.root.position.y = getGroundY(activeObject);
   syncObjectControls();
   showToast('Objektets underkant placerad på markplanet.');
 });
