@@ -136,8 +136,8 @@ function clearModel() {
 
 async function loadModel(file) {
   if (!file) return;
-  if (!/\.(glb|gltf)$/i.test(file.name)) {
-    showToast('Välj en GLB- eller glTF-fil.');
+  if (!/\.glb$/i.test(file.name)) {
+    showToast('Välj en GLB-fil.');
     return;
   }
   const objectUrl = URL.createObjectURL(file);
