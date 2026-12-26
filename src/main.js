@@ -746,6 +746,7 @@ async function exportPathTracedImage() {
   let pathRenderer;
   let pathTracer;
   let generatedPathEnvironment;
+  let bootstrapPathEnvironment;
   const previousAspect = camera.aspect;
   const previousGizmoVisibility = transformControls.getHelper().visible;
   button.disabled = true;
@@ -780,7 +781,13 @@ async function exportPathTracedImage() {
     generatedPathEnvironment = activeEnvironmentSource
       ? createPathTracingEnvironment(activeEnvironmentSource)
       : createStudioPathEnvironment();
-    pathScene.environment = generatedPathEnvironment;
+    // Build the megakernel against the known-good studio texture first. The
+    // package can otherwise emit a WGSL sampler reference without a matching
+    // binding when the environment texture is present during initial setup.
+    bootstrapPathEnvironment = activeEnvironmentSource
+      ? createStudioPathEnvironment()
+      : null;
+    pathScene.environment = bootstrapPathEnvironment || generatedPathEnvironment;
     pathScene.background = new THREE.Color(
       document.querySelector('#background-mode').value === 'solid'
         ? document.querySelector('#flat-background').value
@@ -808,6 +815,11 @@ async function exportPathTracedImage() {
     pathTracer.minSamples = 1;
     pathTracer.renderScale = 1;
     pathTracer.setScene(pathScene, pathCamera);
+    if (bootstrapPathEnvironment) {
+      pathTracer.setEnvironment(generatedPathEnvironment);
+      bootstrapPathEnvironment.dispose();
+      bootstrapPathEnvironment = null;
+    }
 
     let counts = { min: 0 };
     let frame = 0;
@@ -836,6 +848,7 @@ async function exportPathTracedImage() {
   } finally {
     pathTracer?.dispose();
     pathRenderer?.dispose();
+    bootstrapPathEnvironment?.dispose();
     generatedPathEnvironment?.dispose();
     transformControls.getHelper().visible = previousGizmoVisibility;
     camera.aspect = previousAspect;
