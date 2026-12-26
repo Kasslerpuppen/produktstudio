@@ -9,6 +9,10 @@ import './style.css';
 
 const viewport = document.querySelector('#viewport');
 const renderFrame = document.querySelector('#render-frame');
+const renderedPreviewImage = document.querySelector('#rendered-preview-image');
+const previewRenderStatus = document.querySelector('#preview-render-status');
+const saveRenderedPreviewButton = document.querySelector('#save-rendered-preview');
+const returnLivePreviewButton = document.querySelector('#return-live-preview');
 const toast = document.querySelector('#toast');
 const scene = new THREE.Scene();
 
@@ -99,6 +103,10 @@ const environmentPresetFiles = new Map(
 let toastTimer;
 let renderWidth = 1200;
 let renderHeight = 1200;
+let renderedPreviewBlob = null;
+let renderedPreviewUrl = null;
+let renderedPreviewSize = null;
+let renderedPreviewRevision = 0;
 let cameraRoll = 0;
 const cameraViews = loadCameraViews();
 const raycaster = new THREE.Raycaster();
@@ -131,6 +139,46 @@ function showToast(message) {
   toast.classList.add('visible');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('visible'), 2600);
+}
+
+function clearRenderedPreview() {
+  if (renderedPreviewUrl) URL.revokeObjectURL(renderedPreviewUrl);
+  renderedPreviewUrl = null;
+  renderedPreviewBlob = null;
+  renderedPreviewSize = null;
+  renderedPreviewImage.removeAttribute('src');
+  renderedPreviewImage.hidden = true;
+  saveRenderedPreviewButton.hidden = true;
+  returnLivePreviewButton.hidden = true;
+  previewRenderStatus.textContent = 'REALTIME · WEBGL';
+}
+
+function invalidateRenderedPreview() {
+  renderedPreviewRevision += 1;
+  if (renderedPreviewBlob) clearRenderedPreview();
+}
+
+function showRenderedPreview(blob) {
+  clearRenderedPreview();
+  renderedPreviewBlob = blob;
+  renderedPreviewSize = { width: renderWidth, height: renderHeight };
+  renderedPreviewUrl = URL.createObjectURL(blob);
+  renderedPreviewImage.src = renderedPreviewUrl;
+  renderedPreviewImage.hidden = false;
+  saveRenderedPreviewButton.hidden = false;
+  returnLivePreviewButton.hidden = false;
+  previewRenderStatus.textContent = 'PATH TRACING · SLUTBILD';
+}
+
+function downloadRenderedPreview() {
+  if (!renderedPreviewBlob || !renderedPreviewSize) return;
+  const url = URL.createObjectURL(renderedPreviewBlob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `produktbild-pathtracing-${renderedPreviewSize.width}x${renderedPreviewSize.height}.png`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(`Slutbild sparad · ${renderedPreviewSize.width} × ${renderedPreviewSize.height} px`);
 }
 
 function loadCameraViews() {
@@ -546,6 +594,7 @@ async function loadModels(files) {
 }
 
 function setResolution(width, height) {
+  invalidateRenderedPreview();
   renderWidth = Math.max(64, Math.min(8192, Math.round(width || 1200)));
   renderHeight = Math.max(64, Math.min(8192, Math.round(height || 1200)));
   document.querySelector('#output-summary').textContent = `${renderWidth} × ${renderHeight} px`;
@@ -661,6 +710,8 @@ async function exportPathTracedImage() {
     return;
   }
 
+  invalidateRenderedPreview();
+  const renderRevision = renderedPreviewRevision;
   const sampleTarget = 64;
   let pathRenderer;
   let pathTracer;
@@ -730,6 +781,7 @@ async function exportPathTracedImage() {
     let frame = 0;
     const renderStartedAt = performance.now();
     while (counts.min < sampleTarget) {
+      if (renderRevision !== renderedPreviewRevision) throw new Error('RENDER_INVALIDATED');
       if (performance.now() - renderStartedAt > 180_000) throw new Error('Path-traced render timed out');
       await new Promise(requestAnimationFrame);
       pathTracer.renderSample();
@@ -742,16 +794,13 @@ async function exportPathTracedImage() {
 
     const blob = await new Promise((resolve) => pathRenderer.domElement.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Path-traced PNG export returned an empty blob');
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `produktbild-pathtracing-${renderWidth}x${renderHeight}.png`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast(`Path-tracing-bild exporterad · ${renderWidth} × ${renderHeight} px`);
+    if (renderRevision !== renderedPreviewRevision) throw new Error('RENDER_INVALIDATED');
+    showRenderedPreview(blob);
+    showToast(`Slutbild klar · ${renderWidth} × ${renderHeight} px`);
   } catch (error) {
     console.error(error);
-    showToast('GPU-renderingen misslyckades. Prova lägre bildstorlek och stäng andra grafikintensiva appar.');
+    if (error.message === 'RENDER_INVALIDATED') showToast('Scenen ändrades under renderingen. Rendera slutbild igen.');
+    else showToast('GPU-renderingen misslyckades. Prova lägre bildstorlek och stäng andra grafikintensiva appar.');
   } finally {
     pathTracer?.dispose();
     pathRenderer?.dispose();
@@ -887,7 +936,11 @@ renderer.domElement.addEventListener('click', (event) => {
   if (item) selectObject(item);
 });
 
-controls.addEventListener('change', updateCameraAngles);
+controls.addEventListener('change', () => {
+  invalidateRenderedPreview();
+  updateCameraAngles();
+});
+renderer.domElement.addEventListener('pointerdown', invalidateRenderedPreview);
 transformControls.addEventListener('mouseDown', () => {
   controls.enabled = false;
   transformGizmoClick = true;
@@ -953,6 +1006,7 @@ document.querySelector('#object-y-position').addEventListener('input', (event) =
   document.querySelector('#object-y-position-value').textContent = `${Math.round(offset * 1000)} mm`;
 });
 document.querySelector('#place-on-ground').addEventListener('click', () => {
+  invalidateRenderedPreview();
   activeObject.root.position.y = getGroundY(activeObject);
   syncObjectControls();
   showToast('Objektets underkant placerad på markplanet.');
@@ -990,6 +1044,20 @@ document.querySelector('#reset-camera').addEventListener('click', () => {
 });
 const workspace = document.querySelector('.workspace');
 const previewFocusButton = document.querySelector('#toggle-preview-focus');
+workspace.addEventListener('input', (event) => {
+  if (!event.target.closest('#toggle-preview-focus')) invalidateRenderedPreview();
+});
+workspace.addEventListener('change', (event) => {
+  if (!event.target.closest('#toggle-preview-focus')) invalidateRenderedPreview();
+});
+workspace.addEventListener('click', (event) => {
+  if (event.target.closest('.object-remove')) invalidateRenderedPreview();
+});
+saveRenderedPreviewButton.addEventListener('click', downloadRenderedPreview);
+returnLivePreviewButton.addEventListener('click', () => {
+  clearRenderedPreview();
+  showToast('Realtidsvyn återställd.');
+});
 function setPreviewFocus(enabled) {
   workspace.classList.toggle('preview-focus', enabled);
   previewFocusButton.setAttribute('aria-pressed', String(enabled));
@@ -1094,6 +1162,7 @@ document.querySelector('#export-button').addEventListener('click', exportImage);
 document.querySelector('#path-render-button').addEventListener('click', exportPathTracedImage);
 document.querySelector('#save-project').addEventListener('click', saveProject);
 document.querySelector('#project-file').addEventListener('change', (event) => {
+  invalidateRenderedPreview();
   openProjectFile(event.target.files?.[0]);
   event.target.value = '';
 });

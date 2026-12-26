@@ -85,11 +85,16 @@ input[type="range"] { width: 100%; height: 3px; margin: 4px 0 7px; accent-color:
 .live-dot { height: 5px; width: 5px; }
 .toolbar-separator { color: #4a4b45; }
 .view-actions { display: flex; align-items: center; gap: 9px; font-size: 8px; letter-spacing: 0; white-space: nowrap; }
+.preview-mode-button { border: 1px solid #53633a; border-radius: 4px; padding: 5px 8px; background: #23271d; color: #d3ef94; font-size: 8px; cursor: pointer; }
+.preview-mode-button:hover { border-color: #9cbd5c; background: #2a3020; }
+.preview-mode-button[hidden] { display: none; }
 .icon-button { border: 1px solid #0000001c; background: #ffffff50; border-radius: 4px; width: 24px; height: 23px; font-size: 14px; cursor: pointer; color: #51534c; }
 .viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #292829; touch-action: none; cursor: grab; }
 .viewport:active { cursor: grabbing; }
 .render-frame { position: absolute; top: 0; left: 50%; transform: translateX(-50%); overflow: visible; border: 1px solid #ffffffa6; box-shadow: 0 12px 40px #00000012; background: radial-gradient(ellipse at 50% 38%, #eeeee8 0%, #d9d8d2 55%, #c2c1b9 100%); }
 .render-frame canvas { display: block; width: 100%; height: 100%; outline: 0; }
+.rendered-preview-image { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.rendered-preview-image[hidden] { display: none; }
 .select-control { height: 35px; width: 100%; padding: 0 9px; color: #dedfd8; background: #20211d; border: 1px solid #383a33; border-radius: 4px; font-size: 10px; }
 .scale-axis-row { margin: 0 0 7px 13px; padding-left: 9px; border-left: 1px solid #3b3d34; }
 .scale-axis-row .field-label { margin-top: 10px; }
