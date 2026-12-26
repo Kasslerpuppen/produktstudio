@@ -711,15 +711,28 @@ function createPathTracingEnvironment(source) {
 
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const data = new Uint16Array(pixels.length);
+  const toLinear = (value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  };
+  for (let index = 0; index < pixels.length; index += 4) {
+    data[index] = THREE.DataUtils.toHalfFloat(toLinear(pixels[index]));
+    data[index + 1] = THREE.DataUtils.toHalfFloat(toLinear(pixels[index + 1]));
+    data[index + 2] = THREE.DataUtils.toHalfFloat(toLinear(pixels[index + 2]));
+    data[index + 3] = THREE.DataUtils.toHalfFloat(pixels[index + 3] / 255);
+  }
   const texture = new THREE.DataTexture(
-    new Uint8Array(pixels),
+    data,
     canvas.width,
     canvas.height,
     THREE.RGBAFormat,
-    THREE.UnsignedByteType,
+    THREE.HalfFloatType,
   );
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.mapping = THREE.EquirectangularReflectionMapping;
-  texture.colorSpace = source.colorSpace;
+  texture.colorSpace = THREE.LinearSRGBColorSpace;
   texture.needsUpdate = true;
   return texture;
 }
