@@ -17,6 +17,7 @@ Open the local URL printed by Vite. Build a static site with `npm run build`.
 
 - Import a local GLB model; the model is fitted to the scene and its original materials are kept.
 - Orbit, pan and zoom the camera.
+- Fit the preview to the browser workspace and expand it for composition without changing camera zoom or export size.
 - Use a large matte floor that receives a soft real-time shadow.
 - Change floor color and shadow strength.
 - Load a local equirectangular `.hdr` or `.exr` environment, or a 360° `.jpg`, `.jpeg` or `.png` panorama.

@@ -607,6 +607,20 @@ document.querySelector('#reset-camera').addEventListener('click', () => {
   controls.target.set(0, 0.9, 0);
   controls.update();
 });
+const workspace = document.querySelector('.workspace');
+const previewFocusButton = document.querySelector('#toggle-preview-focus');
+function setPreviewFocus(enabled) {
+  workspace.classList.toggle('preview-focus', enabled);
+  previewFocusButton.setAttribute('aria-pressed', String(enabled));
+  previewFocusButton.title = enabled ? 'Visa reglage igen' : 'Gör förhandsvisningen större';
+  previewFocusButton.setAttribute('aria-label', previewFocusButton.title);
+}
+previewFocusButton.addEventListener('click', () => {
+  setPreviewFocus(!workspace.classList.contains('preview-focus'));
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && workspace.classList.contains('preview-focus')) setPreviewFocus(false);
+});
 
 document.querySelector('#background-mode').addEventListener('change', setBackground);
 document.querySelector('#flat-background').addEventListener('input', setBackground);
