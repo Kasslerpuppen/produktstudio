@@ -670,7 +670,7 @@ function createPathTracingEnvironment(source) {
   return texture;
 }
 
-async function estimateAutoExposure(canvas, currentExposure) {
+async function estimateAutoExposure(canvas, currentExposure, lightIntensity) {
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) return currentExposure;
   const bitmap = await createImageBitmap(blob);
@@ -713,7 +713,10 @@ async function estimateAutoExposure(canvas, currentExposure) {
   const currentLinear = inverseAces(displayLuminance);
   const targetLinear = inverseAces(targetDisplayLuminance);
   const correction = targetLinear / currentLinear;
-  return currentExposure * THREE.MathUtils.clamp(correction, 0.5, 4);
+  // Keep the user's light control visible in the final render. The automatic
+  // part establishes a neutral baseline; the slider then acts as exposure bias.
+  const lightBias = lightIntensity / 1.2;
+  return currentExposure * THREE.MathUtils.clamp(correction, 0.5, 4) * lightBias;
 }
 
 async function exportPathTracedImage() {
@@ -823,7 +826,8 @@ async function exportPathTracedImage() {
         counts = await pathTracer.getSampleCountsAsync();
         if (!autoExposureApplied && counts.min >= 12) {
           autoExposureApplied = true;
-          const exposure = await estimateAutoExposure(pathRenderer.domElement, pathRenderer.toneMappingExposure);
+          const lightIntensity = Number(document.querySelector('#light-intensity').value);
+          const exposure = await estimateAutoExposure(pathRenderer.domElement, pathRenderer.toneMappingExposure, lightIntensity);
           if (exposure !== pathRenderer.toneMappingExposure) {
             pathRenderer.toneMappingExposure = exposure;
             pathTracer.reset();
