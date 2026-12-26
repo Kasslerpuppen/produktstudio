@@ -713,7 +713,8 @@ function createPathTracingEnvironment(source) {
 
   context.drawImage(image, 0, 0, width, height);
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  const data = new Uint16Array(pixels.length);
+  const texture = createStudioPathEnvironment();
+  const data = texture.image.data;
   const toLinear = (value) => {
     const channel = value / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -724,17 +725,6 @@ function createPathTracingEnvironment(source) {
     data[index + 2] = THREE.DataUtils.toHalfFloat(toLinear(pixels[index + 2]));
     data[index + 3] = THREE.DataUtils.toHalfFloat(pixels[index + 3] / 255);
   }
-  const texture = new THREE.DataTexture(
-    data,
-    canvas.width,
-    canvas.height,
-    THREE.RGBAFormat,
-    THREE.HalfFloatType,
-  );
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.mapping = THREE.EquirectangularReflectionMapping;
-  texture.colorSpace = THREE.LinearSRGBColorSpace;
   texture.needsUpdate = true;
   return texture;
 }
