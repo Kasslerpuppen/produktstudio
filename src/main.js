@@ -62,8 +62,10 @@ scene.environment = studioEnvironment;
 scene.environmentIntensity = 1.2;
 
 const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+ambient.name = 'produktstudio-ambient';
 scene.add(ambient);
 const keyLight = new THREE.DirectionalLight(0xfff3df, 3.2);
+keyLight.name = 'produktstudio-key-light';
 keyLight.position.set(-4.5, 7, 4.5);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
@@ -79,6 +81,7 @@ scene.add(keyLight, keyLight.target);
 // A transparent ShadowMaterial makes the floor receive shadows without drawing a wall or visible floor.
 const floorMaterial = new THREE.ShadowMaterial({ color: '#55524a', opacity: 0.65 });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), floorMaterial);
+floor.name = 'produktstudio-floor';
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.005;
 floor.receiveShadow = true;
@@ -672,7 +675,7 @@ async function exportPathTracedImage() {
       import('three-gpu-pathtracer/webgpu'),
     ]);
     const pathScene = scene.clone(true);
-    const pathFloor = pathScene.getObjectByProperty('uuid', floor.uuid);
+    const pathFloor = pathScene.getObjectByName(floor.name);
     if (pathFloor) {
       pathFloor.material = new THREE.MeshStandardMaterial({
         color: document.querySelector('#background-mode').value === 'solid'
@@ -682,11 +685,14 @@ async function exportPathTracedImage() {
         metalness: 0,
       });
     }
-    const pathGizmo = pathScene.getObjectByProperty('uuid', transformControls.getHelper().uuid);
-    if (pathGizmo) pathGizmo.visible = false;
-    const pathKeyLight = pathScene.getObjectByProperty('uuid', keyLight.uuid);
+    let pathGizmo;
+    pathScene.traverse((object) => {
+      if (object.isTransformControlsRoot) pathGizmo = object;
+    });
+    pathGizmo?.parent?.remove(pathGizmo);
+    const pathKeyLight = pathScene.getObjectByName(keyLight.name);
     if (pathKeyLight) pathScene.remove(pathKeyLight);
-    const pathAmbient = pathScene.getObjectByProperty('uuid', ambient.uuid);
+    const pathAmbient = pathScene.getObjectByName(ambient.name);
     if (pathAmbient) pathScene.remove(pathAmbient);
     generatedPathEnvironment = activeEnvironmentSource ? null : createStudioPathEnvironment();
     pathScene.environment = activeEnvironmentSource || generatedPathEnvironment;
