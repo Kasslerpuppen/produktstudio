@@ -11,7 +11,10 @@
       <header class="topbar">
         <a class="brand" href="/" aria-label="Produktstudio startsida"><span class="brand-mark">P</span><span>produktstudio</span></a>
         <div class="topbar-note">Lokal produktbildsrendering</div>
-        <button id="export-button" class="button button-primary">Exportera PNG</button>
+        <div class="topbar-actions">
+          <button id="path-render-button" class="button button-secondary" type="button" title="Progressiv GPU-rendering · kräver WebGPU">Rendera slutbild <span>✳</span></button>
+          <button id="export-button" class="button button-primary">Exportera PNG</button>
+        </div>
       </header>
 
       <nav class="toolstrip" aria-label="Scenverktyg">
@@ -143,9 +146,6 @@
 
           <div class="panel-spacer"></div>
           <div class="local-note"><span>⌂</span><p><strong>Filer stannar lokalt</strong><br />Modeller och miljöbilder skickas inte till någon server.</p></div>
-          <button id="export-button-bottom" class="button button-primary button-wide">Exportera PNG <span>↗</span></button>
-          <button id="path-render-button" class="button button-secondary button-wide" type="button">Rendera slutbild · path tracing <span>✳</span></button>
-          <p class="render-note">Progressiv GPU-rendering · kräver WebGPU</p>
         </aside>
       </main>
       <div id="camera-context-menu" class="context-menu" hidden><button type="button" data-action="update">Uppdatera position</button><button type="button" data-action="delete">Radera kameravy</button></div>

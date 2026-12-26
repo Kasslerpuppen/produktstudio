@@ -563,8 +563,9 @@ function paintExportBackground(context) {
 }
 
 async function exportImage() {
-  const buttons = [document.querySelector('#export-button'), document.querySelector('#export-button-bottom')];
-  buttons.forEach((button) => { button.disabled = true; button.textContent = 'Renderar…'; });
+  const button = document.querySelector('#export-button');
+  button.disabled = true;
+  button.textContent = 'Renderar…';
   const previousAspect = camera.aspect;
   const previousPixelRatio = renderer.getPixelRatio();
   const transformGizmo = transformControls.getHelper();
@@ -602,9 +603,8 @@ async function exportImage() {
     camera.aspect = previousAspect;
     camera.updateProjectionMatrix();
     resizePreview();
-    buttons[0].innerHTML = 'Exportera PNG';
-    buttons[1].innerHTML = 'Exportera PNG <span>↗</span>';
-    buttons.forEach((button) => { button.disabled = false; });
+    button.innerHTML = 'Exportera PNG';
+    button.disabled = false;
   }
 }
 
@@ -740,7 +740,7 @@ async function exportPathTracedImage() {
     showToast(`Path-tracing-bild exporterad · ${renderWidth} × ${renderHeight} px`);
   } catch (error) {
     console.error(error);
-    showToast('Path tracing kunde inte slutföras på den här enheten.');
+    showToast('Path tracing misslyckades. Sänk bildstorleken och prova en webbläsare med WebGPU.');
   } finally {
     pathTracer?.dispose();
     pathRenderer?.dispose();
@@ -749,7 +749,7 @@ async function exportPathTracedImage() {
     camera.aspect = previousAspect;
     camera.updateProjectionMatrix();
     button.disabled = false;
-    button.innerHTML = 'Rendera slutbild · path tracing <span>✳</span>';
+    button.innerHTML = 'Rendera slutbild <span>✳</span>';
   }
 }
 
@@ -1079,7 +1079,7 @@ document.querySelector('#environment-preset').addEventListener('change', async (
   const loaded = await loadEnvironmentMap(url, option.textContent, 'png', false, { kind: 'preset', id });
   if (!loaded) event.target.value = '';
 });
-document.querySelectorAll('#export-button, #export-button-bottom').forEach((button) => button.addEventListener('click', exportImage));
+document.querySelector('#export-button').addEventListener('click', exportImage);
 document.querySelector('#path-render-button').addEventListener('click', exportPathTracedImage);
 document.querySelector('#save-project').addEventListener('click', saveProject);
 document.querySelector('#project-file').addEventListener('change', (event) => {
