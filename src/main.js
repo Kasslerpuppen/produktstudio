@@ -87,6 +87,7 @@ scene.add(floor);
 const sceneObjects = [];
 let activeObject = null;
 let activeHdriEnvironment = null;
+let activeEnvironmentSource = null;
 let activeEnvironmentAsset = { kind: 'studio' };
 const environmentPresetFiles = new Map(
   ['000011', '010100', '101000', '010111', '101011', '111100', '011111', '101111', '110111', '111011']
@@ -99,6 +100,7 @@ let cameraRoll = 0;
 const cameraViews = loadCameraViews();
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
+let transformGizmoClick = false;
 
 const transformControls = new TransformControls(camera, renderer.domElement);
 transformControls.setMode('rotate');
@@ -323,8 +325,12 @@ async function openProjectFile(file) {
       await loadEnvironmentMap(envUrl, environment.name, ext, true, environment);
     } else {
       if (activeHdriEnvironment) activeHdriEnvironment.dispose();
+      if (activeEnvironmentSource) activeEnvironmentSource.dispose();
       activeHdriEnvironment = null;
+      activeEnvironmentSource = null;
       scene.environment = studioEnvironment;
+      scene.environmentIntensity = Number(document.querySelector('#light-intensity').value);
+      scene.environmentRotation.y = THREE.MathUtils.degToRad(Number(document.querySelector('#light-rotation').value));
       activeEnvironmentAsset = { kind: 'studio' };
       document.querySelector('#hdri-name').textContent = 'Standardstudio · neutral';
       document.querySelector('#environment-preset').value = 'studio';
@@ -368,12 +374,34 @@ function renderObjectList() {
 }
 
 function selectObject(item) {
+  if (!item) return deselectObject();
   activeObject = item;
+  setObjectControlAvailability(true);
   transformControls.attach(item.root);
   transformControls.visible = true;
+  transformControls.getHelper().visible = true;
   renderObjectList();
   syncObjectControls();
   document.querySelector('#object-status').textContent = item.name;
+}
+
+function deselectObject() {
+  activeObject = null;
+  setObjectControlAvailability(false);
+  transformControls.detach();
+  transformControls.visible = false;
+  transformControls.getHelper().visible = false;
+  renderObjectList();
+  document.querySelector('#object-status').textContent = 'Inget objekt valt';
+}
+
+function setObjectControlAvailability(enabled) {
+  for (const selector of [
+    '#object-scale', '#object-scale-x', '#object-scale-y', '#object-scale-z',
+    '#object-x', '#object-y', '#object-z', '#object-y-position', '#place-on-ground',
+  ]) {
+    document.querySelector(selector).disabled = !enabled;
+  }
 }
 
 function getGroundY(item) {
@@ -580,6 +608,151 @@ async function exportImage() {
   }
 }
 
+function createStudioPathEnvironment() {
+  const width = 512;
+  const height = 256;
+  const data = new Float32Array(width * height * 4);
+  const panels = [
+    { u: 0.5, v: 0.18, du: 0.18, dv: 0.09, power: 6.5, tint: [1, 0.99, 0.96] },
+    { u: 0.17, v: 0.38, du: 0.09, dv: 0.18, power: 3.2, tint: [1, 0.94, 0.84] },
+    { u: 0.82, v: 0.4, du: 0.1, dv: 0.2, power: 3.5, tint: [0.88, 0.93, 1] },
+  ];
+  for (let y = 0; y < height; y += 1) {
+    const v = (y + 0.5) / height;
+    for (let x = 0; x < width; x += 1) {
+      const u = (x + 0.5) / width;
+      const index = (y * width + x) * 4;
+      let r = 0.28;
+      let g = 0.3;
+      let b = 0.33;
+      for (const panel of panels) {
+        const horizontalDistance = Math.min(Math.abs(u - panel.u), 1 - Math.abs(u - panel.u));
+        const falloff = Math.exp(-((horizontalDistance / panel.du) ** 4 + ((v - panel.v) / panel.dv) ** 4));
+        r += panel.power * falloff * panel.tint[0];
+        g += panel.power * falloff * panel.tint[1];
+        b += panel.power * falloff * panel.tint[2];
+      }
+      data[index] = r;
+      data[index + 1] = g;
+      data[index + 2] = b;
+      data[index + 3] = 1;
+    }
+  }
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType);
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  texture.colorSpace = THREE.LinearSRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+async function exportPathTracedImage() {
+  const button = document.querySelector('#path-render-button');
+  if (!navigator.gpu) {
+    showToast('Path tracing kräver en webbläsare med WebGPU.');
+    return;
+  }
+  if (renderWidth * renderHeight > 4_000_000) {
+    showToast('Path tracing-prototypen stöder upp till 4 megapixlar per bild.');
+    return;
+  }
+
+  const sampleTarget = 64;
+  let pathRenderer;
+  let pathTracer;
+  let generatedPathEnvironment;
+  const previousAspect = camera.aspect;
+  const previousGizmoVisibility = transformControls.getHelper().visible;
+  button.disabled = true;
+  button.textContent = 'Förbereder path tracing…';
+
+  try {
+    await new Promise(requestAnimationFrame);
+    const [{ WebGPURenderer }, { WebGPUPathTracer }] = await Promise.all([
+      import('three/webgpu'),
+      import('three-gpu-pathtracer/webgpu'),
+    ]);
+    const pathScene = scene.clone(true);
+    const pathFloor = pathScene.getObjectByProperty('uuid', floor.uuid);
+    if (pathFloor) {
+      pathFloor.material = new THREE.MeshStandardMaterial({
+        color: document.querySelector('#background-mode').value === 'solid'
+          ? document.querySelector('#flat-background').value
+          : '#d9d8d2',
+        roughness: 1,
+        metalness: 0,
+      });
+    }
+    const pathGizmo = pathScene.getObjectByProperty('uuid', transformControls.getHelper().uuid);
+    if (pathGizmo) pathGizmo.visible = false;
+    const pathKeyLight = pathScene.getObjectByProperty('uuid', keyLight.uuid);
+    if (pathKeyLight) pathScene.remove(pathKeyLight);
+    const pathAmbient = pathScene.getObjectByProperty('uuid', ambient.uuid);
+    if (pathAmbient) pathScene.remove(pathAmbient);
+    generatedPathEnvironment = activeEnvironmentSource ? null : createStudioPathEnvironment();
+    pathScene.environment = activeEnvironmentSource || generatedPathEnvironment;
+    pathScene.background = new THREE.Color(
+      document.querySelector('#background-mode').value === 'solid'
+        ? document.querySelector('#flat-background').value
+        : '#d9d8d2',
+    );
+
+    const pathCamera = camera.clone();
+    pathCamera.aspect = renderWidth / renderHeight;
+    pathCamera.updateProjectionMatrix();
+    pathScene.updateMatrixWorld(true);
+    pathRenderer = new WebGPURenderer({ antialias: false, alpha: false, preserveDrawingBuffer: true });
+    pathRenderer.setPixelRatio(1);
+    pathRenderer.setSize(renderWidth, renderHeight, false);
+    pathRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    pathRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    pathRenderer.toneMappingExposure = renderer.toneMappingExposure;
+    await pathRenderer.init();
+
+    pathTracer = new WebGPUPathTracer(pathRenderer);
+    pathTracer.maxSamples = sampleTarget;
+    pathTracer.renderDelay = 0;
+    pathTracer.minSamples = 1;
+    pathTracer.renderScale = 1;
+    pathTracer.setScene(pathScene, pathCamera);
+
+    let counts = { min: 0 };
+    let frame = 0;
+    const renderStartedAt = performance.now();
+    while (counts.min < sampleTarget) {
+      if (performance.now() - renderStartedAt > 180_000) throw new Error('Path-traced render timed out');
+      await new Promise(requestAnimationFrame);
+      pathTracer.renderSample();
+      frame += 1;
+      if (frame % 12 === 0) {
+        counts = await pathTracer.getSampleCountsAsync();
+        button.textContent = `Renderar slutbild… ${Math.min(sampleTarget, Math.floor(counts.min))}/${sampleTarget}`;
+      }
+    }
+
+    const blob = await new Promise((resolve) => pathRenderer.domElement.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Path-traced PNG export returned an empty blob');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `produktbild-pathtracing-${renderWidth}x${renderHeight}.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Path-tracing-bild exporterad · ${renderWidth} × ${renderHeight} px`);
+  } catch (error) {
+    console.error(error);
+    showToast('Path tracing kunde inte slutföras på den här enheten.');
+  } finally {
+    pathTracer?.dispose();
+    pathRenderer?.dispose();
+    generatedPathEnvironment?.dispose();
+    transformControls.getHelper().visible = previousGizmoVisibility;
+    camera.aspect = previousAspect;
+    camera.updateProjectionMatrix();
+    button.disabled = false;
+    button.innerHTML = 'Rendera slutbild · path tracing <span>✳</span>';
+  }
+}
+
 function setBackground() {
   const solid = document.querySelector('#background-mode').value === 'solid';
   const color = document.querySelector('#flat-background').value;
@@ -686,13 +859,17 @@ function applyCameraAngles() {
 }
 
 renderer.domElement.addEventListener('click', (event) => {
+  if (transformGizmoClick) return;
   if (transformControls.dragging) return;
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
   const hit = raycaster.intersectObjects(sceneObjects.map((item) => item.root), true)[0];
-  if (!hit) return;
+  if (!hit) {
+    deselectObject();
+    return;
+  }
   let object = hit.object;
   while (object && !sceneObjects.some((item) => item.root === object)) object = object.parent;
   const item = sceneObjects.find((entry) => entry.root === object);
@@ -700,8 +877,15 @@ renderer.domElement.addEventListener('click', (event) => {
 });
 
 controls.addEventListener('change', updateCameraAngles);
-transformControls.addEventListener('mouseDown', () => { controls.enabled = false; });
-transformControls.addEventListener('mouseUp', () => { controls.enabled = true; syncObjectControls(); });
+transformControls.addEventListener('mouseDown', () => {
+  controls.enabled = false;
+  transformGizmoClick = true;
+});
+transformControls.addEventListener('mouseUp', () => {
+  controls.enabled = true;
+  syncObjectControls();
+  setTimeout(() => { transformGizmoClick = false; }, 0);
+});
 
 document.querySelector('#model-file').addEventListener('change', (event) => loadModels(event.target.files || []));
 const modelDropzone = document.querySelector('#model-dropzone');
@@ -837,9 +1021,10 @@ async function loadEnvironmentMap(url, fileName, extension, revokeUrl = false, a
     source.mapping = THREE.EquirectangularReflectionMapping;
     if (['jpg', 'jpeg', 'png'].includes(extension)) source.colorSpace = THREE.SRGBColorSpace;
     environment = pmrem.fromEquirectangular(source).texture;
-    source.dispose();
     if (activeHdriEnvironment) activeHdriEnvironment.dispose();
+    if (activeEnvironmentSource) activeEnvironmentSource.dispose();
     activeHdriEnvironment = environment;
+    activeEnvironmentSource = source;
     scene.environment = environment;
     scene.environmentIntensity = Number(document.querySelector('#light-intensity').value);
     activeEnvironmentAsset = asset || { kind: 'preset', id: fileName.match(/\b\d{6}\b/)?.[0] || '' };
@@ -877,7 +1062,9 @@ document.querySelector('#environment-preset').addEventListener('change', async (
   const id = event.target.value;
   if (id === 'studio') {
     if (activeHdriEnvironment) activeHdriEnvironment.dispose();
+    if (activeEnvironmentSource) activeEnvironmentSource.dispose();
     activeHdriEnvironment = null;
+    activeEnvironmentSource = null;
     scene.environment = studioEnvironment;
     scene.environmentIntensity = Number(document.querySelector('#light-intensity').value);
     scene.environmentRotation.y = THREE.MathUtils.degToRad(Number(document.querySelector('#light-rotation').value));
@@ -893,6 +1080,7 @@ document.querySelector('#environment-preset').addEventListener('change', async (
   if (!loaded) event.target.value = '';
 });
 document.querySelectorAll('#export-button, #export-button-bottom').forEach((button) => button.addEventListener('click', exportImage));
+document.querySelector('#path-render-button').addEventListener('click', exportPathTracedImage);
 document.querySelector('#save-project').addEventListener('click', saveProject);
 document.querySelector('#project-file').addEventListener('change', (event) => {
   openProjectFile(event.target.files?.[0]);
@@ -905,6 +1093,7 @@ const observer = new ResizeObserver(resizePreview);
 observer.observe(viewport);
 window.addEventListener('beforeunload', () => {
   if (activeHdriEnvironment) activeHdriEnvironment.dispose();
+  if (activeEnvironmentSource) activeEnvironmentSource.dispose();
   studioEnvironment.dispose();
   pmrem.dispose();
 });

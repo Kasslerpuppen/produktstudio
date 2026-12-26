@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. Build a static site with `npm run build`.
+Open the local URL printed by Vite. Do not open `index.html` directly; browser modules need to be served over HTTP. Build a static site with `npm run build`.
 
 ## In this prototype
 
@@ -31,16 +31,15 @@ Models and HDRI files are loaded in the browser and are not uploaded by the app.
 
 ## Current limits
 
-This is an initial real-time preview, not a path tracer. Shadows are shadow-map based; contact shading and material accuracy will vary by model and browser/GPU. JPG and PNG environment images must be 360° equirectangular panoramas and do not contain HDR lighting values. Project files include local models and custom environment maps, so file size depends on the assets in the scene. The app does not batch-render or package as a native macOS app.
+The interactive preview is real-time and shadow-map based; contact shading and material accuracy will vary by model and browser/GPU. JPG and PNG environment images must be 360° equirectangular panoramas and do not contain HDR lighting values. Project files include local models and custom environment maps, so file size depends on the assets in the scene. The app does not batch-render or package as a native macOS app.
 
-## Rendering options
+## Rendering
 
-- **Improve the current real-time shadows.** Keep shadow maps for directional shadows, tune their softness and bias, and improve the contact with the floor. This is the lowest-cost next step and keeps orbiting responsive.
-- **Add ambient occlusion.** A GTAO pass can darken small creases and contacts that shadow maps miss. It is screen-space shading, not a replacement for cast shadows, and adds GPU cost. Three.js documents GTAO as higher quality than SSAO but more expensive.
-- **Add a high-quality still render mode.** A path tracer can provide more natural indirect light and soft shadows for final images, but takes longer and needs a separate rendering and export path. Keep the current real-time mode for composing.
-- **Consider WebGPU separately.** Moving to `WebGPURenderer` does not itself add path tracing. It is a renderer/backend change with its own migration and browser support work.
+The real-time WebGL preview remains the composing view. The separate **Rendera slutbild · path tracing** action starts a progressive WebGPU path-traced PNG export. The first prototype uses 64 samples, accepts images up to 4 megapixels, and requires a browser and GPU with WebGPU. Keep the project open while it renders. If WebGPU is unavailable or the render fails, use the regular real-time PNG export.
 
-Recommended order: finish the real-time shadow/contact baseline, then prototype GTAO and measure it on the target Macs. Only build a path-traced still mode if the product images need the extra realism.
+Path tracing uses the active equirectangular HDRI/EXR/JPG/PNG as the lighting environment, so bright areas in a panorama can contribute light and soft shadows. Standardstudio uses a generated environment with broad light panels for the path-traced mode. The path-traced mode is an early prototype: it has no denoiser yet, can take a while, and some GLB material types may not match the real-time preview. It creates a matte floor that matches the selected background tone, while the path tracer computes cast shadows physically instead of applying the preview’s shadow-strength slider.
+
+WebGPU is required by the current path tracer library. This does not turn the real-time preview into a ray tracer; it adds a separate export backend and means path-traced export availability depends on the browser and GPU.
 
 ## Compatibility
 

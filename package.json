@@ -9,7 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "three": "^0.180.0"
+    "three": "^0.188.0",
+    "three-gpu-pathtracer": "0.0.25"
   },
   "devDependencies": {
     "vite": "^6.3.5"

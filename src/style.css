@@ -106,6 +106,7 @@ input[type="range"] { width: 100%; height: 3px; margin: 4px 0 7px; accent-color:
 .local-note p { margin: 0; color: #888a80; font-size: 9px; line-height: 1.5; }
 .local-note strong { color: #c8c9c1; font-size: 9px; font-weight: 600; }
 .button-wide { width: 100%; display: flex; justify-content: space-between; margin-top: 10px; }
+.render-note { margin: 7px 1px 0; color: #777a71; font-size: 8px; line-height: 1.4; }
 .context-menu { position: fixed; z-index: 20; min-width: 160px; padding: 4px; border: 1px solid #44463f; border-radius: 5px; background: #20211d; box-shadow: 0 8px 28px #0007; }
 .context-menu[hidden] { display: none; }
 .context-menu button { display: block; width: 100%; border: 0; border-radius: 3px; padding: 8px 10px; background: transparent; color: #e3e4dd; text-align: left; font-size: 10px; cursor: pointer; }
