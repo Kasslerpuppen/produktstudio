@@ -699,6 +699,31 @@ function createStudioPathEnvironment() {
   return texture;
 }
 
+function createPathTracingEnvironment(source) {
+  if (source.image?.data) return source.clone();
+
+  const image = source.image;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Could not read the environment image');
+
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const texture = new THREE.DataTexture(
+    new Uint8Array(pixels),
+    canvas.width,
+    canvas.height,
+    THREE.RGBAFormat,
+    THREE.UnsignedByteType,
+  );
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  texture.colorSpace = source.colorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 async function exportPathTracedImage() {
   const button = document.querySelector('#path-render-button');
   if (!navigator.gpu) {
@@ -747,8 +772,10 @@ async function exportPathTracedImage() {
     if (pathKeyLight) pathScene.remove(pathKeyLight);
     const pathAmbient = pathScene.getObjectByName(ambient.name);
     if (pathAmbient) pathScene.remove(pathAmbient);
-    generatedPathEnvironment = activeEnvironmentSource ? null : createStudioPathEnvironment();
-    pathScene.environment = activeEnvironmentSource || generatedPathEnvironment;
+    generatedPathEnvironment = activeEnvironmentSource
+      ? createPathTracingEnvironment(activeEnvironmentSource)
+      : createStudioPathEnvironment();
+    pathScene.environment = generatedPathEnvironment;
     pathScene.background = new THREE.Color(
       document.querySelector('#background-mode').value === 'solid'
         ? document.querySelector('#flat-background').value
