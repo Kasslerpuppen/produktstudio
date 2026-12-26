@@ -729,6 +729,52 @@ function createPathTracingEnvironment(source) {
   return texture;
 }
 
+async function estimateAutoExposure(canvas, currentExposure) {
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) return currentExposure;
+  const bitmap = await createImageBitmap(blob);
+  const sampleCanvas = document.createElement('canvas');
+  sampleCanvas.width = Math.min(256, bitmap.width);
+  sampleCanvas.height = Math.min(256, bitmap.height);
+  const context = sampleCanvas.getContext('2d', { willReadFrequently: true });
+  if (!context) {
+    bitmap.close();
+    return currentExposure;
+  }
+  context.drawImage(bitmap, 0, 0, sampleCanvas.width, sampleCanvas.height);
+  bitmap.close();
+  const pixels = context.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+  const luminances = [];
+  const toLinear = (value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  };
+  for (let index = 0; index < pixels.length; index += 16) {
+    luminances.push(
+      0.2126 * toLinear(pixels[index]) +
+      0.7152 * toLinear(pixels[index + 1]) +
+      0.0722 * toLinear(pixels[index + 2]),
+    );
+  }
+  luminances.sort((a, b) => a - b);
+  const displayLuminance = luminances[Math.floor((luminances.length - 1) * 0.95)];
+  if (!Number.isFinite(displayLuminance) || displayLuminance <= 0.01) return currentExposure;
+
+  // Invert the ACES curve so exposure is adjusted before tone mapping, rather
+  // than clipping already-rendered channel values as a Levels operation does.
+  const targetDisplayLuminance = 0.82;
+  const inverseAces = (value) => {
+    const a = 2.51 - 2.43 * value;
+    const b = 0.03 - 0.59 * value;
+    const c = -0.14 * value;
+    return (-b + Math.sqrt(Math.max(0, b * b - 4 * a * c))) / (2 * a);
+  };
+  const currentLinear = inverseAces(displayLuminance);
+  const targetLinear = inverseAces(targetDisplayLuminance);
+  const correction = targetLinear / currentLinear;
+  return currentExposure * THREE.MathUtils.clamp(correction, 0.5, 4);
+}
+
 async function exportPathTracedImage() {
   const button = document.querySelector('#path-render-button');
   if (!navigator.gpu) {
@@ -824,6 +870,7 @@ async function exportPathTracedImage() {
 
     let counts = { min: 0 };
     let frame = 0;
+    let autoExposureApplied = false;
     const renderStartedAt = performance.now();
     while (counts.min < sampleTarget) {
       if (renderRevision !== renderedPreviewRevision) throw new Error('RENDER_INVALIDATED');
@@ -833,6 +880,16 @@ async function exportPathTracedImage() {
       frame += 1;
       if (frame % 12 === 0) {
         counts = await pathTracer.getSampleCountsAsync();
+        if (!autoExposureApplied && counts.min >= 12) {
+          autoExposureApplied = true;
+          const exposure = await estimateAutoExposure(pathRenderer.domElement, pathRenderer.toneMappingExposure);
+          if (exposure !== pathRenderer.toneMappingExposure) {
+            pathRenderer.toneMappingExposure = exposure;
+            pathTracer.reset();
+            counts = { min: 0 };
+            frame = 0;
+          }
+        }
         button.textContent = `Renderar slutbild… ${Math.min(sampleTarget, Math.floor(counts.min))}/${sampleTarget}`;
       }
     }
