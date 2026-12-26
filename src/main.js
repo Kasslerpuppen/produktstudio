@@ -816,7 +816,8 @@ async function exportPathTracedImage() {
     pathTracer.renderScale = 1;
     pathTracer.setScene(pathScene, pathCamera);
     if (bootstrapPathEnvironment) {
-      pathTracer.setEnvironment(generatedPathEnvironment);
+      pathScene.environment = generatedPathEnvironment;
+      pathTracer.updateEnvironment();
       bootstrapPathEnvironment.dispose();
       bootstrapPathEnvironment = null;
     }
