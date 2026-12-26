@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "three": "^0.188.0",
-    "three-gpu-pathtracer": "0.0.25"
+    "three-gpu-pathtracer": "0.0.25",
+    "three-mesh-bvh": "0.9.15"
   },
   "devDependencies": {
     "vite": "^6.3.5"
