@@ -19,7 +19,7 @@ Open the local URL printed by Vite. Build a static site with `npm run build`.
 - Orbit, pan and zoom the camera.
 - Use a large matte floor that receives a soft real-time shadow.
 - Change floor color and shadow strength.
-- Load a local equirectangular `.hdr` image as environment lighting.
+- Load a local equirectangular `.hdr` or `.exr` environment, or a 360° `.jpg`, `.jpeg` or `.png` panorama.
 - Adjust environment intensity and rotation.
 - Adjust object scale and rotation.
 - Export a PNG with a square default size of **1200 × 1200 px**. Presets and custom dimensions up to 8192 px are available.
@@ -28,7 +28,7 @@ Models and HDRI files are loaded in the browser and are not uploaded by the app.
 
 ## Current limits
 
-This is an initial real-time preview, not a path tracer. Shadows are shadow-map based; contact shading and material accuracy will vary by model and browser/GPU. HDRI support currently covers Radiance `.hdr` files. The app does not yet save project scenes, batch-render, or package as a native macOS app.
+This is an initial real-time preview, not a path tracer. Shadows are shadow-map based; contact shading and material accuracy will vary by model and browser/GPU. JPG and PNG environment images must be 360° equirectangular panoramas and do not contain HDR lighting values. The app does not yet save project scenes, batch-render, or package as a native macOS app.
 
 ## Next steps
 

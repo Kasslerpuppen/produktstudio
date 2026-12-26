@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import './style.css';
 
@@ -85,7 +86,7 @@ scene.add(floor);
 
 const sceneObjects = [];
 let activeObject = null;
-let activeHdriUrl = null;
+let activeHdriEnvironment = null;
 let toastTimer;
 let renderWidth = 1200;
 let renderHeight = 1200;
@@ -625,25 +626,35 @@ for (const input of ['#output-width', '#output-height']) {
 document.querySelector('#hdri-file').addEventListener('change', async (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
-  if (!/\.hdr$/i.test(file.name)) {
-    showToast('HDRI-import stöder .hdr i den här versionen.');
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  if (!['hdr', 'exr', 'jpg', 'jpeg', 'png'].includes(extension)) {
+    showToast('Välj en HDR-, EXR-, JPG- eller PNG-panorama.');
     return;
   }
   const url = URL.createObjectURL(file);
+  let source = null;
+  let environment = null;
   try {
-    const source = await new RGBELoader().loadAsync(url);
-    const environment = pmrem.fromEquirectangular(source).texture;
+    if (extension === 'hdr') source = await new RGBELoader().loadAsync(url);
+    else if (extension === 'exr') source = await new EXRLoader().loadAsync(url);
+    else source = await new THREE.TextureLoader().loadAsync(url);
+    source.mapping = THREE.EquirectangularReflectionMapping;
+    if (['jpg', 'jpeg', 'png'].includes(extension)) source.colorSpace = THREE.SRGBColorSpace;
+    environment = pmrem.fromEquirectangular(source).texture;
     source.dispose();
-    if (activeHdriUrl) URL.revokeObjectURL(activeHdriUrl);
-    activeHdriUrl = url;
+    if (activeHdriEnvironment) activeHdriEnvironment.dispose();
+    activeHdriEnvironment = environment;
     scene.environment = environment;
     scene.environmentIntensity = Number(document.querySelector('#light-intensity').value);
     document.querySelector('#hdri-name').textContent = file.name;
-    showToast('HDRI-ljuset är inläst.');
+    showToast('Miljöljuset är inläst.');
   } catch (error) {
-    URL.revokeObjectURL(url);
+    source?.dispose();
+    environment?.dispose();
     console.error(error);
-    showToast('Kunde inte läsa HDR-filen.');
+    showToast('Kunde inte läsa miljöbilden. Kontrollera filen.');
+  } finally {
+    URL.revokeObjectURL(url);
   }
 });
 document.querySelectorAll('#export-button, #export-button-bottom').forEach((button) => button.addEventListener('click', exportImage));
@@ -653,7 +664,7 @@ renderCameraViews();
 const observer = new ResizeObserver(resizePreview);
 observer.observe(viewport);
 window.addEventListener('beforeunload', () => {
-  if (activeHdriUrl) URL.revokeObjectURL(activeHdriUrl);
+  if (activeHdriEnvironment) activeHdriEnvironment.dispose();
   studioEnvironment.dispose();
   pmrem.dispose();
 });
