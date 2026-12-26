@@ -715,6 +715,9 @@ async function exportPathTracedImage() {
     await pathRenderer.init();
 
     pathTracer = new WebGPUPathTracer(pathRenderer);
+    // The pathtracer package's default wavefront kernel emits WGSL with nested runtime arrays,
+    // which Safari rejects. The megakernel uses a WGSL layout Safari accepts.
+    pathTracer.useMegakernel(true);
     pathTracer.maxSamples = sampleTarget;
     pathTracer.renderDelay = 0;
     pathTracer.minSamples = 1;
