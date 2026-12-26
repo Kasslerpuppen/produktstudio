@@ -23,8 +23,6 @@ button { color: inherit; }
 .topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .button { border: 0; border-radius: 5px; padding: 10px 15px; font-size: 11px; font-weight: 700; cursor: pointer; transition: transform .15s, background .15s; }
 .button:hover { transform: translateY(-1px); }
-.button-primary { color: #171a11; background: var(--accent); }
-.button-primary:hover { background: #d3f790; }
 .button-secondary { color: #dedfd8; background: #24251f; border: 1px solid #383a33; }
 .button:disabled { opacity: .48; cursor: wait; transform: none; }
 .toolstrip { min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 7px 18px; background: #141512; border-bottom: 1px solid var(--line); overflow-x: auto; }

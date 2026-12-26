@@ -601,65 +601,6 @@ function setResolution(width, height) {
   resizePreview();
 }
 
-function paintExportBackground(context) {
-  if (document.querySelector('#background-mode').value === 'solid') {
-    context.fillStyle = document.querySelector('#flat-background').value;
-  } else {
-    const gradient = context.createRadialGradient(renderWidth * 0.5, renderHeight * 0.37, 0, renderWidth * 0.5, renderHeight * 0.5, renderWidth * 0.82);
-    gradient.addColorStop(0, '#eeeee8');
-    gradient.addColorStop(0.58, '#d9d8d2');
-    gradient.addColorStop(1, '#c2c1b9');
-    context.fillStyle = gradient;
-  }
-  context.fillRect(0, 0, renderWidth, renderHeight);
-}
-
-async function exportImage() {
-  const button = document.querySelector('#export-button');
-  button.disabled = true;
-  button.textContent = 'Renderar…';
-  const previousAspect = camera.aspect;
-  const previousPixelRatio = renderer.getPixelRatio();
-  const transformGizmo = transformControls.getHelper();
-  const previousGizmoVisibility = transformGizmo.visible;
-  try {
-    transformGizmo.visible = false;
-    renderer.setPixelRatio(1);
-    renderer.setSize(renderWidth, renderHeight, false);
-    camera.aspect = renderWidth / renderHeight;
-    camera.updateProjectionMatrix();
-    controls.update();
-    renderer.render(scene, camera);
-    transformGizmo.visible = previousGizmoVisibility;
-    const output = document.createElement('canvas');
-    output.width = renderWidth;
-    output.height = renderHeight;
-    const context = output.getContext('2d');
-    paintExportBackground(context);
-    context.drawImage(renderer.domElement, 0, 0, renderWidth, renderHeight);
-    const blob = await new Promise((resolve) => output.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('PNG export returned an empty blob');
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `produktbild-${renderWidth}x${renderHeight}.png`;
-    link.click();
-    URL.revokeObjectURL(url);
-    showToast(`PNG exporterad · ${renderWidth} × ${renderHeight} px`);
-  } catch (error) {
-    console.error(error);
-    showToast('Exporten misslyckades. Prova en mindre bildstorlek.');
-  } finally {
-    transformGizmo.visible = previousGizmoVisibility;
-    renderer.setPixelRatio(previousPixelRatio);
-    camera.aspect = previousAspect;
-    camera.updateProjectionMatrix();
-    resizePreview();
-    button.innerHTML = 'Exportera PNG';
-    button.disabled = false;
-  }
-}
-
 function createStudioPathEnvironment() {
   const width = 512;
   const height = 256;
@@ -1261,7 +1202,6 @@ document.querySelector('#environment-preset').addEventListener('change', async (
   const loaded = await loadEnvironmentMap(url, option.textContent, 'png', false, { kind: 'preset', id });
   if (!loaded) event.target.value = '';
 });
-document.querySelector('#export-button').addEventListener('click', exportImage);
 document.querySelector('#path-render-button').addEventListener('click', exportPathTracedImage);
 document.querySelector('#save-project').addEventListener('click', saveProject);
 document.querySelector('#project-file').addEventListener('change', (event) => {
