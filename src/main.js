@@ -614,7 +614,7 @@ async function exportImage() {
 function createStudioPathEnvironment() {
   const width = 512;
   const height = 256;
-  const data = new Float32Array(width * height * 4);
+  const data = new Uint16Array(width * height * 4);
   const panels = [
     { u: 0.5, v: 0.18, du: 0.18, dv: 0.09, power: 6.5, tint: [1, 0.99, 0.96] },
     { u: 0.17, v: 0.38, du: 0.09, dv: 0.18, power: 3.2, tint: [1, 0.94, 0.84] },
@@ -635,13 +635,13 @@ function createStudioPathEnvironment() {
         g += panel.power * falloff * panel.tint[1];
         b += panel.power * falloff * panel.tint[2];
       }
-      data[index] = r;
-      data[index + 1] = g;
-      data[index + 2] = b;
-      data[index + 3] = 1;
+      data[index] = THREE.DataUtils.toHalfFloat(r);
+      data[index + 1] = THREE.DataUtils.toHalfFloat(g);
+      data[index + 2] = THREE.DataUtils.toHalfFloat(b);
+      data[index + 3] = THREE.DataUtils.toHalfFloat(1);
     }
   }
-  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType);
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.HalfFloatType);
   texture.mapping = THREE.EquirectangularReflectionMapping;
   texture.colorSpace = THREE.LinearSRGBColorSpace;
   texture.needsUpdate = true;
