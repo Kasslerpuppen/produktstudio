@@ -112,7 +112,7 @@ demoMesh.receiveShadow = true;
 demoRoot.add(demoMesh);
 demoRoot.position.y = 0.9;
 scene.add(demoRoot);
-sceneObjects.push(createSceneObject('Exempelobjekt', demoRoot, 0.9, false));
+sceneObjects.push(createSceneObject('Exempelobjekt', demoRoot, 0.9, true));
 selectObject(sceneObjects[0]);
 
 function showToast(message) {
@@ -189,12 +189,13 @@ function renderObjectList() {
       remove.className = 'object-remove';
       remove.textContent = '×';
       remove.title = `Ta bort ${item.name}`;
+      remove.setAttribute('aria-label', `Ta bort ${item.name} från scenen`);
       remove.onclick = () => removeObject(item);
       row.appendChild(remove);
     }
     list.appendChild(row);
   }
-  document.querySelector('#object-count').textContent = `${sceneObjects.length} i scenen`;
+  document.querySelector('#object-count').textContent = `${sceneObjects.length} objekt i scenen`;
 }
 
 function selectObject(item) {
@@ -261,6 +262,15 @@ function removeObject(item) {
   selectObject(sceneObjects[0]);
 }
 
+function removeDemoObject() {
+  const demo = sceneObjects.find((item) => item.isPlaceholder);
+  if (!demo) return;
+  if (activeObject === demo) transformControls.detach();
+  scene.remove(demo.root);
+  disposeObject(demo);
+  sceneObjects.splice(sceneObjects.indexOf(demo), 1);
+}
+
 function prepareModel(object) {
   object.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(object);
@@ -296,6 +306,7 @@ async function loadModels(files) {
     try {
       const gltf = await loader.loadAsync(objectUrl);
       const { pivot, baseY } = prepareModel(gltf.scene);
+      removeDemoObject();
       pivot.position.x = sceneObjects.length * 2.2;
       scene.add(pivot);
       const item = createSceneObject(file.name, pivot, baseY);
@@ -336,13 +347,17 @@ async function exportImage() {
   buttons.forEach((button) => { button.disabled = true; button.textContent = 'Renderar…'; });
   const previousAspect = camera.aspect;
   const previousPixelRatio = renderer.getPixelRatio();
+  const transformGizmo = transformControls.getHelper();
+  const previousGizmoVisibility = transformGizmo.visible;
   try {
+    transformGizmo.visible = false;
     renderer.setPixelRatio(1);
     renderer.setSize(renderWidth, renderHeight, false);
     camera.aspect = renderWidth / renderHeight;
     camera.updateProjectionMatrix();
     controls.update();
     renderer.render(scene, camera);
+    transformGizmo.visible = previousGizmoVisibility;
     const output = document.createElement('canvas');
     output.width = renderWidth;
     output.height = renderHeight;
@@ -362,6 +377,7 @@ async function exportImage() {
     console.error(error);
     showToast('Exporten misslyckades. Prova en mindre bildstorlek.');
   } finally {
+    transformGizmo.visible = previousGizmoVisibility;
     renderer.setPixelRatio(previousPixelRatio);
     camera.aspect = previousAspect;
     camera.updateProjectionMatrix();
