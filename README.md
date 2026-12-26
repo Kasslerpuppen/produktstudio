@@ -20,6 +20,7 @@ Open the local URL printed by Vite. Build a static site with `npm run build`.
 - Use a large matte floor that receives a soft real-time shadow.
 - Change floor color and shadow strength.
 - Load a local equirectangular `.hdr` or `.exr` environment, or a 360° `.jpg`, `.jpeg` or `.png` panorama.
+- Choose from ten included indoor panorama presets, grouped by the number of active light sources.
 - Adjust environment intensity and rotation.
 - Adjust object scale and rotation.
 - Export a PNG with a square default size of **1200 × 1200 px**. Presets and custom dimensions up to 8192 px are available.

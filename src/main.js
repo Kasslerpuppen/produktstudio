@@ -87,6 +87,10 @@ scene.add(floor);
 const sceneObjects = [];
 let activeObject = null;
 let activeHdriEnvironment = null;
+const environmentPresetFiles = new Map(
+  ['000011', '010100', '101000', '010111', '101011', '111100', '011111', '101111', '110111', '111011']
+    .map((id) => [id, `${import.meta.env.BASE_URL}presets/${id}.png`]),
+);
 let toastTimer;
 let renderWidth = 1200;
 let renderHeight = 1200;
@@ -623,15 +627,7 @@ for (const input of ['#output-width', '#output-height']) {
     setResolution(document.querySelector('#output-width').value, document.querySelector('#output-height').value);
   });
 }
-document.querySelector('#hdri-file').addEventListener('change', async (event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const extension = file.name.split('.').pop()?.toLowerCase();
-  if (!['hdr', 'exr', 'jpg', 'jpeg', 'png'].includes(extension)) {
-    showToast('Välj en HDR-, EXR-, JPG- eller PNG-panorama.');
-    return;
-  }
-  const url = URL.createObjectURL(file);
+async function loadEnvironmentMap(url, fileName, extension, revokeUrl = false) {
   let source = null;
   let environment = null;
   try {
@@ -646,16 +642,40 @@ document.querySelector('#hdri-file').addEventListener('change', async (event) =>
     activeHdriEnvironment = environment;
     scene.environment = environment;
     scene.environmentIntensity = Number(document.querySelector('#light-intensity').value);
-    document.querySelector('#hdri-name').textContent = file.name;
+    document.querySelector('#hdri-name').textContent = fileName;
     showToast('Miljöljuset är inläst.');
+    return true;
   } catch (error) {
     source?.dispose();
     environment?.dispose();
     console.error(error);
     showToast('Kunde inte läsa miljöbilden. Kontrollera filen.');
+    return false;
   } finally {
-    URL.revokeObjectURL(url);
+    if (revokeUrl) URL.revokeObjectURL(url);
   }
+}
+
+document.querySelector('#hdri-file').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  if (!['hdr', 'exr', 'jpg', 'jpeg', 'png'].includes(extension)) {
+    showToast('Välj en HDR-, EXR-, JPG- eller PNG-panorama.');
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const loaded = await loadEnvironmentMap(url, file.name, extension, true);
+  if (loaded) document.querySelector('#environment-preset').value = '';
+});
+
+document.querySelector('#environment-preset').addEventListener('change', async (event) => {
+  const id = event.target.value;
+  const url = environmentPresetFiles.get(id);
+  if (!url) return;
+  const option = event.target.selectedOptions[0];
+  const loaded = await loadEnvironmentMap(url, option.textContent, 'png');
+  if (!loaded) event.target.value = '';
 });
 document.querySelectorAll('#export-button, #export-button-bottom').forEach((button) => button.addEventListener('click', exportImage));
 

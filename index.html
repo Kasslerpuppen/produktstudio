@@ -56,6 +56,26 @@
               <input id="hdri-file" type="file" accept=".hdr,.exr,.jpg,.jpeg,.png,image/vnd.radiance,image/jpeg,image/png" />
               <span class="mini-icon">✳</span><span id="hdri-name">Ladda miljöpanorama</span><span class="file-note">HDR EXR JPG PNG</span>
             </label>
+            <label class="field-label" for="environment-preset">Inbyggda inomhusmiljöer</label>
+            <select id="environment-preset" class="select-control">
+              <option value="">Välj miljöpreset</option>
+              <optgroup label="Två ljuskällor">
+                <option value="000011" title="000011.png">Inomhus · två ljus A</option>
+                <option value="010100" title="010100.png">Inomhus · två ljus B</option>
+                <option value="101000" title="101000.png">Inomhus · två ljus C</option>
+              </optgroup>
+              <optgroup label="Fyra ljuskällor">
+                <option value="010111" title="010111.png">Inomhus · fyra ljus A</option>
+                <option value="101011" title="101011.png">Inomhus · fyra ljus B</option>
+                <option value="111100" title="111100.png">Inomhus · fyra ljus C</option>
+              </optgroup>
+              <optgroup label="Fem ljuskällor">
+                <option value="011111" title="011111.png">Inomhus · fem ljus A</option>
+                <option value="101111" title="101111.png">Inomhus · fem ljus B</option>
+                <option value="110111" title="110111.png">Inomhus · fem ljus C</option>
+                <option value="111011" title="111011.png">Inomhus · fem ljus D</option>
+              </optgroup>
+            </select>
             <label class="field-label" for="light-intensity">Ljusstyrka <output id="light-value">1.2</output></label>
             <input id="light-intensity" type="range" min="0" max="3" step="0.05" value="1.2" />
             <label class="field-label" for="light-rotation">Rotation <output id="rotation-value">0°</output></label>
