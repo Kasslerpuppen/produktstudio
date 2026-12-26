@@ -326,8 +326,8 @@ async function openProjectFile(file) {
       activeHdriEnvironment = null;
       scene.environment = studioEnvironment;
       activeEnvironmentAsset = { kind: 'studio' };
-      document.querySelector('#hdri-name').textContent = 'Ladda miljöpanorama';
-      document.querySelector('#environment-preset').value = '';
+      document.querySelector('#hdri-name').textContent = 'Standardstudio · neutral';
+      document.querySelector('#environment-preset').value = 'studio';
     }
     document.querySelector('#light-rotation').dispatchEvent(new Event('input'));
     updateShadowBounds();
@@ -875,6 +875,17 @@ document.querySelector('#hdri-file').addEventListener('change', async (event) =>
 
 document.querySelector('#environment-preset').addEventListener('change', async (event) => {
   const id = event.target.value;
+  if (id === 'studio') {
+    if (activeHdriEnvironment) activeHdriEnvironment.dispose();
+    activeHdriEnvironment = null;
+    scene.environment = studioEnvironment;
+    scene.environmentIntensity = Number(document.querySelector('#light-intensity').value);
+    scene.environmentRotation.y = THREE.MathUtils.degToRad(Number(document.querySelector('#light-rotation').value));
+    activeEnvironmentAsset = { kind: 'studio' };
+    document.querySelector('#hdri-name').textContent = 'Standardstudio · neutral';
+    showToast('Standardstudio-ljuset är aktivt.');
+    return;
+  }
   const url = environmentPresetFiles.get(id);
   if (!url) return;
   const option = event.target.selectedOptions[0];

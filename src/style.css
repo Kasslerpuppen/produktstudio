@@ -28,7 +28,7 @@ button { color: inherit; }
 .button:disabled { opacity: .48; cursor: wait; transform: none; }
 .toolstrip { min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 7px 18px; background: #141512; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .toolstrip-label { margin-right: 5px; color: #77796f; font: 8px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .1em; white-space: nowrap; }
-.tool-action, .camera-chip { height: 30px; padding: 0 10px; border: 1px solid #34362f; border-radius: 4px; background: #20211d; color: #d4d5ce; font-size: 10px; white-space: nowrap; cursor: pointer; }
+.tool-action, .camera-chip { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 10px; border: 1px solid #34362f; border-radius: 4px; background: #20211d; color: #d4d5ce; font-size: 10px; line-height: 1; white-space: nowrap; vertical-align: middle; cursor: pointer; }
 .tool-action:hover, .camera-chip:hover { border-color: #727566; background: #272923; }
 .tool-action input { display: none; }
 .tool-action-primary { border-color: #556b35; color: #d8f39a; }
