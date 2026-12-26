@@ -17,6 +17,7 @@ Open the local URL printed by Vite. Build a static site with `npm run build`.
 
 - Import a local GLB model; the model is fitted to the scene and its original materials are kept.
 - Orbit, pan and zoom the camera.
+- Save and reopen portable `.produktstudio` project files with embedded GLB models, camera views, background, output size and lighting settings.
 - Fit the preview to the browser workspace and expand it for composition without changing camera zoom or export size.
 - Use a large matte floor that receives a soft real-time shadow.
 - Change floor color and shadow strength.
@@ -30,13 +31,13 @@ Models and HDRI files are loaded in the browser and are not uploaded by the app.
 
 ## Current limits
 
-This is an initial real-time preview, not a path tracer. Shadows are shadow-map based; contact shading and material accuracy will vary by model and browser/GPU. JPG and PNG environment images must be 360° equirectangular panoramas and do not contain HDR lighting values. The app does not yet save project scenes, batch-render, or package as a native macOS app.
+This is an initial real-time preview, not a path tracer. Shadows are shadow-map based; contact shading and material accuracy will vary by model and browser/GPU. JPG and PNG environment images must be 360° equirectangular panoramas and do not contain HDR lighting values. Project files include local models and custom environment maps, so file size depends on the assets in the scene. The app does not batch-render or package as a native macOS app.
 
 ## Next steps
 
 1. Validate GLB and HDRI import, export dimensions, and rendering on Apple Silicon Safari.
-2. Improve contact shadows and floor/background matching.
-3. Add scene save/load and preserve studio settings when replacing a model.
+2. Refine contact shadows and floor/background matching after visual review.
+3. Preserve studio settings when replacing a model.
 4. Evaluate path tracing only after measuring the real-time baseline on target Macs.
 5. Package for macOS once the browser prototype is stable.
 

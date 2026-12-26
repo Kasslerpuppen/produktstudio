@@ -87,6 +87,7 @@ scene.add(floor);
 const sceneObjects = [];
 let activeObject = null;
 let activeHdriEnvironment = null;
+let activeEnvironmentAsset = { kind: 'studio' };
 const environmentPresetFiles = new Map(
   ['000011', '010100', '101000', '010111', '101011', '111100', '011111', '101111', '110111', '111011']
     .map((id) => [id, `${import.meta.env.BASE_URL}presets/${id}.png`]),
@@ -175,6 +176,169 @@ function createSceneObject(name, root, baseY, isPlaceholder = false) {
   };
 }
 
+function encodeBytes(bytes) {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function decodeBytes(encoded) {
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+function downloadProjectFile(project) {
+  const blob = new Blob([JSON.stringify(project)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${(project.name || 'produktstudio-projekt').replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-|-$/g, '')}.produktstudio`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function saveProject() {
+  try {
+    const objects = await Promise.all(sceneObjects.map(async (item) => ({
+      name: item.name,
+      placeholder: item.isPlaceholder,
+      baseY: item.baseY,
+      position: item.root.position.toArray(),
+      rotation: item.root.rotation.toArray(),
+      scale: { ...item.scale },
+      glb: item.assetData ? encodeBytes(new Uint8Array(await item.assetData.arrayBuffer())) : null,
+    })));
+    const project = {
+      format: 'produktstudio', version: 1, name: 'Produktstudio-projekt',
+      objects,
+      camera: { position: camera.position.toArray(), target: controls.target.toArray(), up: camera.up.toArray(), roll: cameraRoll },
+      cameraViews,
+      output: { width: renderWidth, height: renderHeight, preset: document.querySelector('#preset').value },
+      background: { mode: document.querySelector('#background-mode').value, color: document.querySelector('#flat-background').value },
+      lighting: {
+        environment: activeEnvironmentAsset,
+        intensity: document.querySelector('#light-intensity').value,
+        rotation: document.querySelector('#light-rotation').value,
+        shadowColor: document.querySelector('#surface-color').value,
+        shadowStrength: document.querySelector('#shadow-strength').value,
+      },
+    };
+    downloadProjectFile(project);
+    showToast('Projektfil sparad.');
+  } catch (error) {
+    console.error(error);
+    showToast('Kunde inte spara projektfilen.');
+  }
+}
+
+async function openProjectFile(file) {
+  if (!file) return;
+  try {
+    const project = JSON.parse(await file.text());
+    if (project?.format !== 'produktstudio' || project.version !== 1 || !Array.isArray(project.objects)) {
+      throw new Error('Unsupported project file');
+    }
+    transformControls.detach();
+    for (const item of [...sceneObjects]) {
+      scene.remove(item.root);
+      if (!item.isPlaceholder) disposeObject(item);
+    }
+    sceneObjects.length = 0;
+    const loader = new GLTFLoader();
+    for (const saved of project.objects) {
+      let root;
+      if (saved.placeholder || !saved.glb) {
+        root = new THREE.Group();
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.38, 1.8, 0.35),
+          new THREE.MeshStandardMaterial({ color: '#f1eee4', roughness: 0.48, metalness: 0.02 }),
+        );
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        root.add(mesh);
+      } else {
+        const modelBlob = new Blob([decodeBytes(saved.glb)], { type: 'model/gltf-binary' });
+        const objectUrl = URL.createObjectURL(modelBlob);
+        try { root = prepareModel((await loader.loadAsync(objectUrl)).scene).pivot; }
+        finally { URL.revokeObjectURL(objectUrl); }
+        root.traverse((child) => {
+          if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; }
+        });
+      }
+      const item = createSceneObject(saved.name, root, saved.baseY || 0, Boolean(saved.placeholder));
+      item.assetData = saved.glb ? new Blob([decodeBytes(saved.glb)], { type: 'model/gltf-binary' }) : null;
+      item.scale = saved.scale || { uniform: 1, x: 1, y: 1, z: 1 };
+      root.position.fromArray(saved.position || [0, item.baseY, 0]);
+      root.rotation.fromArray(saved.rotation || [0, 0, 0, 'XYZ']);
+      root.scale.set(item.scale.uniform * item.scale.x, item.scale.uniform * item.scale.y, item.scale.uniform * item.scale.z);
+      scene.add(root);
+      sceneObjects.push(item);
+    }
+    if (!sceneObjects.length) throw new Error('Project has no scene objects');
+    selectObject(sceneObjects[0]);
+    const savedCamera = project.camera || {};
+    camera.position.fromArray(savedCamera.position || [5.1, 3.8, 6.4]);
+    camera.up.fromArray(savedCamera.up || [0, 1, 0]);
+    controls.target.fromArray(savedCamera.target || [0, 0.9, 0]);
+    cameraRoll = savedCamera.roll || 0;
+    controls.update();
+    cameraViews.splice(0, cameraViews.length, ...(Array.isArray(project.cameraViews) ? project.cameraViews : []));
+    persistCameraViews();
+    renderCameraViews();
+    const background = project.background || {};
+    document.querySelector('#background-mode').value = background.mode === 'solid' ? 'solid' : 'studio';
+    document.querySelector('#flat-background').value = background.color || '#d9d8d2';
+    setBackground();
+    const output = project.output || {};
+    document.querySelector('#preset').value = output.preset || 'custom';
+    document.querySelector('#custom-size').hidden = output.preset !== 'custom';
+    document.querySelector('#output-width').value = output.width || 1200;
+    document.querySelector('#output-height').value = output.height || 1200;
+    setResolution(output.width || 1200, output.height || 1200);
+    const lighting = project.lighting || {};
+    document.querySelector('#surface-color').value = lighting.shadowColor || '#55524a';
+    floorMaterial.color.set(document.querySelector('#surface-color').value);
+    document.querySelector('#surface-color-value').textContent = document.querySelector('#surface-color').value.toUpperCase();
+    document.querySelector('#shadow-strength').value = lighting.shadowStrength ?? 65;
+    floorMaterial.opacity = Number(document.querySelector('#shadow-strength').value) / 100;
+    document.querySelector('#shadow-value').textContent = `${document.querySelector('#shadow-strength').value}%`;
+    document.querySelector('#light-intensity').value = lighting.intensity ?? 1.2;
+    document.querySelector('#light-rotation').value = lighting.rotation ?? 0;
+    document.querySelector('#light-intensity').dispatchEvent(new Event('input'));
+    document.querySelector('#light-rotation').dispatchEvent(new Event('input'));
+    const environment = lighting.environment || { kind: 'studio' };
+    if (environment.kind === 'preset' && environment.id && environmentPresetFiles.has(environment.id)) {
+      document.querySelector('#environment-preset').value = environment.id;
+      await loadEnvironmentMap(environmentPresetFiles.get(environment.id), `Inomhusmiljö ${environment.id}`, 'png', false, environment);
+    } else if (environment.kind === 'file' && environment.data) {
+      const ext = environment.extension;
+      const envBlob = new Blob([decodeBytes(environment.data)]);
+      const envUrl = URL.createObjectURL(envBlob);
+      document.querySelector('#environment-preset').value = '';
+      await loadEnvironmentMap(envUrl, environment.name, ext, true, environment);
+    } else {
+      if (activeHdriEnvironment) activeHdriEnvironment.dispose();
+      activeHdriEnvironment = null;
+      scene.environment = studioEnvironment;
+      activeEnvironmentAsset = { kind: 'studio' };
+      document.querySelector('#hdri-name').textContent = 'Ladda miljöpanorama';
+      document.querySelector('#environment-preset').value = '';
+    }
+    document.querySelector('#light-rotation').dispatchEvent(new Event('input'));
+    updateShadowBounds();
+    syncObjectControls();
+    showToast('Projektet öppnades.');
+  } catch (error) {
+    console.error(error);
+    showToast('Projektfilen kunde inte öppnas.');
+  }
+}
+
 function renderObjectList() {
   const list = document.querySelector('#object-list');
   list.replaceChildren();
@@ -237,6 +401,28 @@ function syncObjectControls() {
   const offset = (activeObject.root.position.y - groundY) * 1000;
   document.querySelector('#object-y-position').value = Math.max(-100, Math.min(100, Math.round(offset)));
   document.querySelector('#object-y-position-value').textContent = `${Math.round(offset)} mm`;
+  updateShadowBounds();
+}
+
+function updateShadowBounds() {
+  const bounds = new THREE.Box3();
+  for (const item of sceneObjects) bounds.union(new THREE.Box3().setFromObject(item.root));
+  if (bounds.isEmpty()) return;
+  const center = bounds.getCenter(new THREE.Vector3());
+  const radius = bounds.getBoundingSphere(new THREE.Sphere()).radius;
+  const halfExtent = Math.max(1, radius * 1.1 + 0.25);
+  const lightDirection = new THREE.Vector3(-4.5, 7, 4.5).normalize();
+  const lightDistance = Math.max(12, radius * 2 + 2);
+  keyLight.target.position.copy(center);
+  keyLight.position.copy(center).addScaledVector(lightDirection, lightDistance);
+  keyLight.shadow.camera.left = -halfExtent;
+  keyLight.shadow.camera.right = halfExtent;
+  keyLight.shadow.camera.top = halfExtent;
+  keyLight.shadow.camera.bottom = -halfExtent;
+  keyLight.shadow.camera.near = 0.1;
+  keyLight.shadow.camera.far = lightDistance + radius * 2 + 1;
+  keyLight.shadow.camera.updateProjectionMatrix();
+  keyLight.shadow.needsUpdate = true;
 }
 
 function applyObjectScale() {
@@ -315,6 +501,7 @@ async function loadModels(files) {
       pivot.position.x = sceneObjects.length * 2.2;
       scene.add(pivot);
       const item = createSceneObject(file.name, pivot, baseY);
+      item.assetData = file.slice(0, file.size, 'model/gltf-binary');
       sceneObjects.push(item);
       selectObject(item);
       showToast(`${file.name} inläst.`);
@@ -641,7 +828,7 @@ for (const input of ['#output-width', '#output-height']) {
     setResolution(document.querySelector('#output-width').value, document.querySelector('#output-height').value);
   });
 }
-async function loadEnvironmentMap(url, fileName, extension, revokeUrl = false) {
+async function loadEnvironmentMap(url, fileName, extension, revokeUrl = false, asset = null) {
   let source = null;
   let environment = null;
   try {
@@ -656,6 +843,7 @@ async function loadEnvironmentMap(url, fileName, extension, revokeUrl = false) {
     activeHdriEnvironment = environment;
     scene.environment = environment;
     scene.environmentIntensity = Number(document.querySelector('#light-intensity').value);
+    activeEnvironmentAsset = asset || { kind: 'preset', id: fileName.match(/\b\d{6}\b/)?.[0] || '' };
     document.querySelector('#hdri-name').textContent = fileName;
     showToast('Miljöljuset är inläst.');
     return true;
@@ -679,7 +867,10 @@ document.querySelector('#hdri-file').addEventListener('change', async (event) =>
     return;
   }
   const url = URL.createObjectURL(file);
-  const loaded = await loadEnvironmentMap(url, file.name, extension, true);
+  const loaded = await loadEnvironmentMap(url, file.name, extension, true, {
+    kind: 'file', name: file.name, extension,
+    data: encodeBytes(new Uint8Array(await file.arrayBuffer())),
+  });
   if (loaded) document.querySelector('#environment-preset').value = '';
 });
 
@@ -688,10 +879,15 @@ document.querySelector('#environment-preset').addEventListener('change', async (
   const url = environmentPresetFiles.get(id);
   if (!url) return;
   const option = event.target.selectedOptions[0];
-  const loaded = await loadEnvironmentMap(url, option.textContent, 'png');
+  const loaded = await loadEnvironmentMap(url, option.textContent, 'png', false, { kind: 'preset', id });
   if (!loaded) event.target.value = '';
 });
 document.querySelectorAll('#export-button, #export-button-bottom').forEach((button) => button.addEventListener('click', exportImage));
+document.querySelector('#save-project').addEventListener('click', saveProject);
+document.querySelector('#project-file').addEventListener('change', (event) => {
+  openProjectFile(event.target.files?.[0]);
+  event.target.value = '';
+});
 
 document.querySelector('#camera-list').replaceChildren();
 renderCameraViews();
