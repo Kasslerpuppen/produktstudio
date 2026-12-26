@@ -584,8 +584,7 @@ function setBackground() {
   const solid = document.querySelector('#background-mode').value === 'solid';
   const color = document.querySelector('#flat-background').value;
   document.querySelector('#flat-color-row').hidden = !solid;
-  viewport.style.background = solid ? color : '';
-  viewport.style.backgroundColor = solid ? color : 'transparent';
+  renderFrame.style.background = solid ? color : '';
 }
 
 function focusObject() {
