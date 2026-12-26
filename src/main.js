@@ -740,7 +740,7 @@ async function exportPathTracedImage() {
     showToast(`Path-tracing-bild exporterad · ${renderWidth} × ${renderHeight} px`);
   } catch (error) {
     console.error(error);
-    showToast('Path tracing misslyckades. Sänk bildstorleken och prova en webbläsare med WebGPU.');
+    showToast('GPU-renderingen misslyckades. Prova lägre bildstorlek och stäng andra grafikintensiva appar.');
   } finally {
     pathTracer?.dispose();
     pathRenderer?.dispose();
