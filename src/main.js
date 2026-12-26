@@ -703,13 +703,15 @@ function createPathTracingEnvironment(source) {
   if (source.image?.data) return source.clone();
 
   const image = source.image;
+  const width = 512;
+  const height = 256;
   const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Could not read the environment image');
 
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, width, height);
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
   const data = new Uint16Array(pixels.length);
   const toLinear = (value) => {
